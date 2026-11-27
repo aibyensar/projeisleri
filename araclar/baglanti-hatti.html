@@ -534,7 +534,7 @@ $('f-gdz').addEventListener('change', async e => {
       if (await ornekVar()) { $('ro-gdz').hidden = false; durum('d-gdz', 'Yazısı okunamadı. Aşağıdaki "resimden oku" düğmesine basın.', 'kotu'); return; }
       throw new Error('Bu bir GDZ bağlantı görüşü gibi görünmüyor.');
     }
-    durum('d-gdz', `Okundu: ${D.gdz.basvuruNo} · ${D.gdz.sahibi} · ${D.gdz.baglantiSekli || ''} · ${D.gdz.direk || 'enerji noktası bulunamadı'}`, 'iyi');
+    durum('d-gdz', `Okundu: ${D.gdz.basvuruNo} · ${D.gdz.sahibi} · ${D.gdz.baglantiSekli || ''} · ${D.gdz.direk ? BHP.kisaAd(D.gdz.direk) : 'enerji noktası bulunamadı'}`, 'iyi');
     const sn = BHP.uyduSayfasi(sayfalar);
     if (sn >= 0) {
       const pg = await doc.getPage(sn + 1), vp = pg.getViewport({ scale: 3 });
@@ -768,7 +768,7 @@ const ALANLAR = [
     ['il', 'İl'], ['ilce', 'İlçe'], ['belediye', 'Belediye'], ['mahalle', 'Mahalle'], ['pafta', 'Pafta'], ['ada', 'Ada'], ['parsel', 'Parsel'],
     ['kat', 'Kat adedi'], ['alan', 'Toplam alan (m²)'], ['bagimsiz', 'Bağımsız bölüm (antet)'], ['yapiSinifi', 'Yapı sınıfı']]],
   ['', [['kuruluW', 'Kurulu güç (W)', '', 'number'], ['talepW', 'Talep gücü (W)', '', 'number']]],
-  ['', [['basvuruNo', 'Başvuru no'], ['baglanti', 'Enerji alınan yer', '', 'select:direk=Direk|box=AG box'], ['faz', 'Bağlantı', '', 'select:3=Trifaze (380 V)|1=Monofaze (220 V)'], ['direk', 'Direk / box adı', 'genis'],
+  ['', [['basvuruNo', 'Başvuru no'], ['baglanti', 'Enerji alınan yer', '', 'select:=— Box mu, direk mi? Seçin —|box=AG box|direk=Direk'], ['faz', 'Bağlantı', '', 'select:3=Trifaze (380 V)|1=Monofaze (220 V)'], ['direk', 'Direk / box adı', 'genis'],
     ['Ldis', 'Parsel dışı (m)', '', 'number'], ['Lic', 'Parsel içi (m)', '', 'number'], ['projeTarihi', 'Proje tarihi']]],
   ['', [['k1tur', 'Ana kesici (1. koruma)', '', KORUMA], ['k1deger', '1. değer (4x40A 10kA gibi)'],
     ['k1yazi', '1. kesicinin tek hat yazısı — elle (boşsa otomatik; satırları / ile ayırın)', 'genis'],
@@ -842,6 +842,7 @@ function alanlariDoldur() {
   if (b.sayacAdet > 1) { $('u-adet').value = b.sayacAdet - 1; }
   satirlariCiz();
   const not = [];
+  if (g.enerjiNoktasi) not.push(`GDZ'ye göre enerji alınacak nokta: <b>${kac(g.enerjiNoktasi)}</b>${b.baglanti ? ` → paftaya <b>${b.baglanti === 'box' ? 'AG BOX' : 'AG DİREĞİ'}</b> olarak çizilecek (${kac(b.direk)}). Yanlışsa "Enerji alınan yer" kutusundan değiştirin.` : ' → <b>box mu direk mi açık değil; "Enerji alınan yer" kutusundan seçin.</b>'}`);
   if (g.kaziIzni === 'Yok') not.push('GDZ yazısına göre <b>kazı izni yok</b>.');
   $('hatNotu').innerHTML = not.map(t => `<div class="uyari">${t}</div>`).join('');
   guncelle(); isaretCiz();
@@ -854,6 +855,7 @@ function bilgiler() {
   b.uzunluk = (b.Ldis || 0) + (b.Lic || 0);
   b.reaktif = b.sayacTur === 'Aktif-Reaktif';
   b.basvuruNo = String(b.basvuruNo || (D.gdz && D.gdz.basvuruNo) || 'bhp').replace(/[\\/:*?"<>|\s]+/g, '-');
+  b.enerjiNoktasi = (D.gdz && D.gdz.enerjiNoktasi) || '';
   b.alan = /\d/.test(b.alan) ? b.alan.replace(/\s*m²?$/, '') : '-';
   b.korumalar = [{ tur: b.k1tur, deger: b.k1deger, yazi: b.k1yazi }, { tur: b.k2tur, deger: b.k2deger, yazi: b.k2yazi }].filter(k => k.tur);
   b.sayacAdet = Math.max(1, Math.round(b.sayacAdet || D.satirlar.length || 1));
@@ -1100,6 +1102,7 @@ function guncelle() {
   }
   onizle();
   const eksik = [], uyari = [];
+  if (D.gdz && !$('a-baglanti').value) eksik.push('enerji alınan yer: AG box mu, direk mi? (GDZ yazısında açık değil; "Enerji alınan yer" kutusundan seçin)');
   if (!D.sablon) eksik.push('çizim şablonu yüklenemedi (sayfayı yenileyin)');
   if (!D.gdz) eksik.push('GDZ bağlantı görüşü (1. bölüm)');
   else if (!$('gdzOnay').checked) eksik.push('GDZ bilgileri: 1. bölümde yazıyla karşılaştırıp "doğru" kutusunu işaretleyin');
@@ -1744,7 +1747,8 @@ $('b-ro-gdz').addEventListener('click', async () => {
 Yalnız şu JSON'u döndür:
 {"basvuruNo": str, "sahibi": str, "adres": str (yazıdaki gibi, ör. "407/Muradiye/Yunusemre/Manisa"), "ada": str, "parsel": str, "kullanim": str,
  "kuruluKW": sayı, "talepKW": sayı, "bagimsiz": str, "kaziIzni": str, "baglantiSekli": str (ör. "Direk Bağlantısı", "Box Çıkışı"),
- "direk": str (Enerji Alınacak Şebeke Noktası, ör. "MURADİYE TR-5(BELEDİYE KABİN) C-06"), "hatTipi": "YERALTI"|"HAVAI",
+ "enerjiNoktasi": str ("Enerji Alınacak Şebeke Noktası" başlığının altındaki yazının TAMAMI, aynen),
+ "direk": str (enerji alınacak direğin/box'ın kısa adı, ör. "MURADİYE TR-5(BELEDİYE KABİN) C-06" veya "MURADİYE TR-1 C-07B BOX"), "hatTipi": "YERALTI"|"HAVAI",
  "sinira": sayı (parsel sınırına kadar m), "parselIci": sayı (m), "uzunluk": sayı (toplam m), "uyduSayfa": sayı|null (uydu/harita görüntüsünün olduğu sayfa)}`,
       { images: res, modelTier: 'default' });
     const g = D.gdz || {}, resimden = {};
@@ -1760,7 +1764,7 @@ Yalnız şu JSON'u döndür:
       D.uydu = await kirpVeSigdir(cv, BHP.RESIM.uydu); await uyduGoster(cv, `GDZ yazısının ${v.uyduSayfa}. sayfasındaki kroki — tekerlekle yaklaşın`);
     }
     durum('d-ro-gdz', `Resimden okundu: ${Object.keys(resimden).length} bilgi tamamlandı.`, 'iyi');
-    durum('d-gdz', `Okundu: ${g.basvuruNo || '?'} · ${g.sahibi || ''} · ${g.direk || ''}`, 'iyi');
+    durum('d-gdz', `Okundu: ${g.basvuruNo || '?'} · ${g.sahibi || ''} · ${g.direk ? BHP.kisaAd(g.direk) : ''}`, 'iyi');
     alanlariDoldur(); hatGoster();
   } catch (x) { durum('d-ro-gdz', hataYaz(x), 'kotu'); }
   finally { btn.disabled = false; }

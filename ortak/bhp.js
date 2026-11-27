@@ -45,6 +45,27 @@
   }
 
   // ---------- GDZ bağlantı görüşü ----------
+  // "Enerji Alınacak Şebeke Noktası" bazen yalnız ad ("MURADİYE TR-5(BELEDİYE KABİN) C-06"), bazen uzun cümledir
+  // ("Muradiye TR-1 İstasyon Trafosu ... C-07B BOX dan enerjilendirilecektir."). Etiketler için kısa ad çıkarır.
+  function kisaAd(t) {
+    t = temiz(t);
+    if (t.length <= 45 && !/enerjilendiril|alınacak|yapılarak/i.test(t)) return buyuk(t);
+    const kod = t.match(/\b([A-ZÇĞİÖŞÜ]{1,3}\s?-?\s?\d{1,4}[A-ZÇĞİÖŞÜ]?)\s*(NOLU|NO'?LU)?\s*(BOX|KUTU|SDK|D[İIiı]RE[KĞkğ]\S*)/iu);
+    const trafo = t.match(/([A-Za-zÇĞİÖŞÜçğıöşü]+(?:\s+[A-Za-zÇĞİÖŞÜçğıöşü]+)?\s+TR\s?-?\s?\d+)/u);
+    if (kod) {
+      const tur = /box|kutu|sdk/i.test(kod[3]) ? 'BOX' : 'DİREK';
+      const tr = trafo ? buyuk(trafo[1]).split(' ').slice(-2).join(' ') + ' ' : '';
+      return buyuk(`${tr}${kod[1].replace(/\s/g, '')} ${tur}`);
+    }
+    return buyuk(t.length > 45 ? t.slice(0, 45) + '…' : t);
+  }
+  // Box mu direk mi: "Bağlantı Şekli" ve "Enerji Alınacak Şebeke Noktası" birlikte değerlendirilir. ("Hücre İlavesi" gibi
+  // şekillerde box/direk yalnız noktada yazar.) Açık değilse ya da çelişkiliyse '' döner → kullanıcıya sorulur, direk varsayılmaz.
+  function baglantiTuru(sekli, nokta) {
+    const t = `${sekli || ''} ${nokta || ''}`;
+    const box = /\bbox|kutu|\bSDK\b/i.test(t), direk = /dire[kğg]/i.test(t);
+    return box && !direk ? 'box' : direk && !box ? 'direk' : '';
+  }
   function gdzOku(sayfalar) {
     const tum = sayfalar.flat();
     const bul = (re, enAz) => { for (const s of sayfalar) { const v = sagindaki(s, re, enAz); if (v) return v; } return ''; };
@@ -64,8 +85,20 @@
     for (const s of sayfalar) {
       const l = s.find(o => /^Enerji Alınacak Şebeke Noktası/.test(temiz(o.s)));
       if (!l) continue;
-      const a = s.filter(o => o.y > l.y + 2 && o.y < l.y + 25 && Math.abs(o.x - l.x) < 40).sort((p, q) => p.y - q.y);
-      if (a.length) { v.direk = temiz(a[0].s); break; }
+      // altındaki satırları bir sonraki etikete ("Dağıtım Şebekesi:" gibi) kadar birleştir
+      const a = s.filter(o => o.y > l.y + 2 && o.y < l.y + 60 && o.x > l.x - 40 && temiz(o.s)).sort((p, q) => p.y - q.y || p.x - q.x);
+      const satirlar = [];
+      for (const o of a) {
+        const son = satirlar[satirlar.length - 1];
+        if (son && Math.abs(son.y - o.y) <= 3) son.p.push(o); else satirlar.push({ y: o.y, p: [o] });
+      }
+      const metin = [];
+      for (const r of satirlar) {
+        const t = temiz(r.p.sort((p, q) => p.x - q.x).map(o => o.s).join(' '));
+        if (/:\s*$/.test(t) || (metin.length && r.y - satirlar[metin.length - 1].y > 20)) break;
+        metin.push(t);
+      }
+      if (metin.length) { v.enerjiNoktasi = temiz(metin.join(' ')); v.direk = kisaAd(v.enerjiNoktasi); break; }
     }
     // Bağlantı hattı bilgileri tablosu: "AG | yapı adı | hat tipi | güç | sınıra kadar | parsel içi | toplam"
     for (const s of sayfalar) {
@@ -308,7 +341,9 @@
     const kullanim = buyuk(ilk(i.kullanim, g.kullanim) || '');
     const alanS = temiz(i.alan || '');
     const kuruluW = Math.round(ilk(i.kuruluW, g.kuruluKW * 1000) || 0), talepW = Math.round(ilk(i.talepW, g.talepKW * 1000) || 0);
-    const bbSayi = parseInt(ilk(g.bagimsiz, (i.bagimsiz || '').replace(/\D+/g, '')) || '1', 10) || 1;
+    // iç tesisatta "6+1" gibi yazılır → toplanır (7)
+    const icBB = (String(i.bagimsiz || '').match(/\d+/g) || []).reduce((a, n) => a + +n, 0);
+    const bbSayi = parseInt(ilk(g.bagimsiz, icBB ? String(icBB) : '') || '1', 10) || 1;
     const gucKullanim = /MESKEN|KONUT/.test(kullanim) ? 'KONUT' : kullanim;
     const sayac = i.sayac || '3x10';
     const satirlar = bbSayi === 1
@@ -316,7 +351,8 @@
       : Array.from({ length: bbSayi }, (_, k) => ({ bb: String(k + 1), tablo: `D${k + 1}`, kurulu: '', baglanti: '', sayac: `${sayac} A`, kullanim: gucKullanim, tesis: '', onu: '' }));
     return {
       basvuruNo: g.basvuruNo || '',
-      malSahibi: buyuk(ilk(i.malSahibi, g.sahibi) || ''),
+      // iç tesisatta mal sahibinin yanına aynı satırdaki başka yazılar yapışabiliyor; GDZ'deki ad başta geçiyorsa onu al
+      malSahibi: buyuk(g.sahibi && i.malSahibi && buyuk(i.malSahibi).startsWith(buyuk(g.sahibi)) ? g.sahibi : (ilk(i.malSahibi, g.sahibi) || '')),
       kullanim,
       adres: ilk(i.adres, buyuk(g.adres)) || '',
       il: buyuk(ilk(i.il, adresParca[3]) || ''),
@@ -331,8 +367,8 @@
       bagimsiz: String(bbSayi),
       kat: i.kat || '-',
       alan: /\d/.test(alanS) ? alanS.replace(/\s*m²?$/, '') : '-',
-      direk: buyuk(g.direk || ''),
-      baglanti: /box/i.test(g.baglantiSekli || '') ? 'box' : 'direk',
+      direk: g.direk ? kisaAd(g.direk) : '', enerjiNoktasi: temiz(g.enerjiNoktasi || g.direk || ''),
+      baglanti: baglantiTuru(g.baglantiSekli, g.enerjiNoktasi || g.direk),
       uzunluk: g.uzunluk || 0, Ldis: g.sinira != null ? g.sinira : (g.uzunluk || 0), Lic: g.parselIci || 0,
       hatTipiGdz: g.hatTipi || '',
       korumalar: bbSayi === 1
@@ -386,7 +422,7 @@
   function notlarOner(b) {
     const box = b.baglanti === 'box';
     const n = [
-      `Proje, GDZ Elektrik Dağıtım A.Ş.'nin ${b.tarih ? b.tarih + ' tarih ve ' : ''}${b.basvuruNo || '...'} sayılı bağlantı görüşüne göre hazırlanmıştır. Enerji, ${b.direk || '...'} ${box ? 'AG box çıkışından' : 'AG direğinden'} alınacaktır.`,
+      `Proje, GDZ Elektrik Dağıtım A.Ş.'nin ${b.tarih ? b.tarih + ' tarih ve ' : ''}${b.basvuruNo || '...'} sayılı bağlantı görüşüne göre hazırlanmıştır. Enerji, ${b.direk || '...'} ${box ? (/BOX/.test(b.direk || '') ? 'çıkışından' : 'AG box çıkışından') : (/DİREK/.test(b.direk || '') ? 'üzerinden' : 'AG direğinden')} alınacaktır.${b.enerjiNoktasi && b.enerjiNoktasi.length > 45 ? ` (GDZ: "${b.enerjiNoktasi}")` : ''}`,
       'Kablo kanalı, kablo kanalı detayına ve paftadaki "Enerji Kabloları Uygulama Usul ve Esasları"na uygun açılacak; kablo altına ve üstüne 10\'ar cm kum, üzerine koruma tuğlası, tuğlanın 20 cm üzerine ikaz şeridi serilecektir.',
       'Demiryolu, su kanalı ve karayolu geçişlerinde muhafaza borusunun üstü en az 1,5 m derinlikte; taşıt geçen diğer yollarda kanal derinliği 1 m olacak, enine geçişler borulu yapılacaktır.',
       box ? 'Box girişinde ve yapı girişlerinde kablo koruma borusu içine alınacak; yeraltı şebekesinde "Cam Elyaf Takviyeli Polyester - Tip B" saha dağıtım kutusu kullanılacaktır.'
@@ -431,7 +467,7 @@
     return sablon.replace(/\{\{([A-Z_0-9]+)\}\}/g, (a, k) => temiz(d[k] === undefined ? '' : d[k]));
   }
 
-  const BHP = { uzunlukSiniri, gdzOku, uyduSayfasi, icTesisatOku, gucTablosuOku, gucKontrol, bbSayisi, kablolar, hesap, kabloOner, birlestir, malzemeOner, notlarOner, sayacGruplari, sayacOnuEksik, cizimVerisi, degerler, doldur,
+  const BHP = { uzunlukSiniri, gdzOku, kisaAd, baglantiTuru, uyduSayfasi, icTesisatOku, gucTablosuOku, gucKontrol, bbSayisi, kablolar, hesap, kabloOner, birlestir, malzemeOner, notlarOner, sayacGruplari, sayacOnuEksik, cizimVerisi, degerler, doldur,
     virgul, baslikHarf, LOGO_DOSYA, anaKesiciA, kesiciDuzelt, RESIM: { uydu: [2000, 1083], vaziyet: [2000, 1083] } };
   if (typeof module !== 'undefined' && module.exports) module.exports = BHP; else kok.BHP = BHP;
 })(typeof window !== 'undefined' ? window : globalThis);

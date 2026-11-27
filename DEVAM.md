@@ -120,6 +120,15 @@ monofaze 3 damar; c 0,0000124/0,0000198 (3~), 0,000074/0,000118 (1~); I = N/527 
   gösterilir ve "karşılaştırdım, doğru" kutusu (gucOnay) işaretlenmeden indirilmez. PDF yazısından gelen antet değerleri önceliklidir.
 - Gerçek claude.ai'de (sample) kullanıcı HENÜZ DENEMEDİ; dene.mjs/ resimden-oku-dene.js yalnız akışı sahte cevaplarla dener.
 
+**GDZ REVİZESİ (27 Kasım 2026) — "ENERJİ ALINACAK NOKTA HATALI GİRİLMİŞTİR":** bir işte (başvuru 20223430) GDZ "Bağlantı Şekli: Hücre
+İlavesi" yazıyor, box adı yalnız "Enerji Alınacak Şebeke Noktası" cümlesinde ("... C-07B BOX dan enerjilendirilecektir"). Araç yalnız
+Bağlantı Şekli'nde "box" arıyordu → direk saydı, pafta direkli çıktı, revize geldi. Düzeltme (ortak/bhp.js): gdzOku noktanın altındaki
+satırları bir sonraki etikete kadar birleştirir (enerjiNoktasi); kisaAd() uzun cümleden "MURADİYE TR-1 C-07B BOX" gibi kısa ad çıkarır;
+baglantiTuru(şekil, nokta) iki yazıya birlikte bakar, açık değilse/çelişkiliyse '' döner → sayfada "Enerji alınan yer" boş kalır,
+İNDİR kapalı ("box mu direk mi seçin"); 3. bölümde GDZ cümlesi ve neye göre çizileceği yazılır; 1. notta GDZ cümlesi aynen geçer.
+Ayrıca birlestir: iç tesisat "6+1" → 7 (önce 61 oluyordu), mal sahibine yapışan yazı GDZ adıyla temizlenir. Şablon DEĞİŞMEDİ.
+Kural: box/direk asla sessizce varsayılmaz.
+
 **AÇIK KONULAR** — 9 Kasım 2026: kullanıcı aşağıdakilerin hepsini "tamam" saydı; eksik çıktıkça kendisi bildirecek (sormaya gerek yok).
 1. KAPAK — YAPILDI (7 Kasım 2026, kullanıcı henüz "tamam" demedi): kullanıcı KAPAK.dxf'i (DXF AC1021, 61 MB, rar içinde) gönderdi.
    `baglanti-hatti/kapak-ekle.py KAPAK.dxf BHP-SABLON.dxf` antetin yerine koyar (sablon-olustur.py'den sonra; KAPAK.dxf depoda YOK,
