@@ -680,6 +680,22 @@
     });
     return s.slice(0, ent) + kalan.join('\n  0\n') + s.slice(son);
   }
+  // Vaziyet sembol kutusu şablonda "Mevcut Direk" (çember). Box işinde GDZ "enerji alınacak nokta hatalı" demesin diye
+  // yazı "Mevcut AG Box" olur, yanındaki çember aynı yerde küçük kareye (kullanıcının box sembolü) çevrilir.
+  function sembolBoxYap(s) {
+    const i = s.indexOf('\n  1\nMevcut Direk\n'); if (i < 0) return s;
+    const ent = s.slice(s.lastIndexOf('\n  0\n', i), i);            // yazının kendi varlığı (konumu 10/20 kodlarında)
+    const t = ent.match(/\n 10\n(-?[\d.]+)\n 20\n(-?[\d.]+)\n/); if (!t) return s;
+    const tx = +t[1], ty = +t[2];
+    s = s.replace('\n  1\nMevcut Direk\n', '\n  1\nMevcut AG Box\n');
+    const re = /\n  0\nCIRCLE\n  5\n([0-9A-Fa-f]+)\n330\n([0-9A-Fa-f]+)\n100\nAcDbEntity\n  8\n([^\n]+)\n((?:370\n-?\d+\n)?)100\nAcDbCircle\n 10\n(-?[\d.]+)\n 20\n(-?[\d.]+)\n 30\n[^\n]+\n 40\n([\d.]+)/g;
+    return s.replace(re, (m, h, sahip, kat, lw, x, y, r) => {
+      x = +x; y = +y; r = +r;
+      if (!(Math.abs(y - ty) < 4 && x < tx && tx - x < 30)) return m;
+      const p = [[x - r, y - r], [x + r, y - r], [x + r, y + r], [x - r, y + r]];
+      return `\n  0\nLWPOLYLINE\n  5\n${h}\n330\n${sahip}\n100\nAcDbEntity\n  8\n${kat}\n${lw}100\nAcDbPolyline\n 90\n4\n 70\n1\n 43\n0.0\n` + p.map(([a, b]) => ` 10\n${a}\n 20\n${b}`).join('\n');
+    });
+  }
   function dxfeEkle(sablon, c, baglanti, pafta2 = true, silKutular = null) {
     const bilgi = bilgiOku(sablon);
     let s = sablon.slice(sablon.indexOf('\n', sablon.indexOf('\n') + 1) + 1);   // 999 açıklamasını çıkar
@@ -706,6 +722,7 @@
       s = s.replace(new RegExp(`\\n  0\\nINSERT\\n  5\\n[0-9A-F]+\\n330\\n[0-9A-F]+\\n100\\nAcDbEntity\\n  8\\n${katman}\\n[\\s\\S]*?(?=\\n  0\\n)`), '');
       s = s.replace(new RegExp(`(\\n  2\\n${katman}\\n 70\\n)\\s*0\\n`), '$11\n');
     };
+    if (baglanti === 'box') s = sembolBoxYap(s);
     if (baglanti === 'havai') { sil('BHP-DETAY-DIREK'); sil('BHP-DETAY-BOX'); }   // havai: detay yerine direk listesi çizilir
     else sil(baglanti === 'box' ? 'BHP-DETAY-DIREK' : 'BHP-DETAY-BOX');
     return s;

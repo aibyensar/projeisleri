@@ -128,6 +128,7 @@ baglantiTuru(şekil, nokta) iki yazıya birlikte bakar, açık değilse/çelişk
 İNDİR kapalı ("box mu direk mi seçin"); 3. bölümde GDZ cümlesi ve neye göre çizileceği yazılır; 1. notta GDZ cümlesi aynen geçer.
 Ayrıca birlestir: iç tesisat "6+1" → 7 (önce 61 oluyordu), mal sahibine yapışan yazı GDZ adıyla temizlenir. Şablon DEĞİŞMEDİ.
 Kural: box/direk asla sessizce varsayılmaz.
+Vaziyet sembol kutusu şablonda "Mevcut Direk" (çember); box işinde dxfeEkle → sembolBoxYap() yazıyı "Mevcut AG Box", çemberi aynı yerde kareye çevirir.
 MAIN'E BİRLEŞTİRME (27 Kasım 2026): kullanıcı "hayır, havai kısmını eklemiyoruz, daha bitmedi, eksikleri var" dedi. Havai hat tamamlanıp
 kullanıcı onaylamadan dal main'e birleştirilmez; bunu tekrar sormayın, kullanıcı kendisi söyleyecek.
 
