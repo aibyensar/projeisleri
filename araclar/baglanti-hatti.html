@@ -531,8 +531,18 @@ $('f-gdz').addEventListener('change', async e => {
     D.gdzKirp = await gdzKirpBul(doc, sayfalar);
     $('ro-gdz').hidden = true;
     if (!D.gdz.basvuruNo) {
-      if (await ornekVar()) { $('ro-gdz').hidden = false; durum('d-gdz', 'Yazısı okunamadı. Aşağıdaki "resimden oku" düğmesine basın.', 'kotu'); return; }
-      throw new Error('Bu bir GDZ bağlantı görüşü gibi görünmüyor.');
+      // Yazı yok ya da bozuk: PDF çoğunlukla PDF24 / "PDF'e yazdır" ile yeniden kaydedilmiştir (harfler şekle dönüşür).
+      const bilgi = await doc.getMetadata().catch(() => null), uretici = bilgi && bilgi.info ? `${bilgi.info.Creator || ''} ${bilgi.info.Producer || ''}` : '';
+      const neden = /PDF24|Ghostscript|Microsoft: Print|Print To PDF|CutePDF|doPDF|PDFCreator/i.test(uretici)
+        ? 'Bu PDF, GDZ\'nin verdiği asıl dosya değil; bir PDF yazıcısıyla (' + (uretici.match(/PDF24|Ghostscript|Microsoft|CutePDF|doPDF|PDFCreator/i) || ['PDF yazıcısı'])[0] + ') yeniden kaydedilmiş, yazılar okunamıyor.'
+        : 'Bu PDF\'teki yazılar okunamıyor (yazılar resim / şekil olarak kaydedilmiş).';
+      if (await ornekVar()) {
+        $('ro-gdz').hidden = false;
+        durum('d-gdz', neden + ' Sayfaların resminden okunuyor… (İleride GDZ\'den indirdiğiniz PDF\'i doğrudan yüklerseniz anında okunur.)', 'kotu');
+        $('b-ro-gdz').click();                                 // kullanıcı düğmeye basmak zorunda kalmasın
+        return;
+      }
+      throw new Error(neden + ' GDZ\'den indirdiğiniz asıl PDF\'i yükleyin.');
     }
     durum('d-gdz', `Okundu: ${D.gdz.basvuruNo} · ${D.gdz.sahibi} · ${D.gdz.baglantiSekli || ''} · ${D.gdz.direk ? (BHP.kisaAd ? BHP.kisaAd(D.gdz.direk) : D.gdz.direk) : 'enerji noktası bulunamadı'}`, 'iyi');
     const sn = BHP.uyduSayfasi(sayfalar);
