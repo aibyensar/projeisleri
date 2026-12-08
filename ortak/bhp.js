@@ -85,20 +85,27 @@
     for (const s of sayfalar) {
       const l = s.find(o => /^Enerji Alınacak Şebeke Noktası/.test(temiz(o.s)));
       if (!l) continue;
-      // altındaki satırları bir sonraki etikete ("Dağıtım Şebekesi:" gibi) kadar birleştir
-      const a = s.filter(o => o.y > l.y + 2 && o.y < l.y + 60 && o.x > l.x - 40 && temiz(o.s)).sort((p, q) => p.y - q.y || p.x - q.x);
-      const satirlar = [];
-      for (const o of a) {
-        const son = satirlar[satirlar.length - 1];
-        if (son && Math.abs(son.y - o.y) <= 3) son.p.push(o); else satirlar.push({ y: o.y, p: [o] });
+      // Değer etiketin hemen altındadır (eski düzen: tek satır ad; yeni düzen: birkaç satırlık cümle). Önce eskisi gibi ilk satır
+      // alınır; cümle sürüyorsa yalnız AYNI SÜTUNDAN başlayan, aralıksız devam eden satırlar eklenir. Yeni bir etiket
+      // ("Dağıtım Şebekesi:" vb.) ya da boşluk gelince durulur; yandaki sütunlar karışmaz.
+      const yakin = s.filter(o => o !== l && o.y > l.y + 2 && o.y < l.y + 25 && Math.abs(o.x - l.x) < 40 && temiz(o.s)).sort((p, q) => p.y - q.y);
+      if (!yakin.length) { const yan = sagindaki(s, /^Enerji Alınacak Şebeke Noktası/); if (yan) { v.enerjiNoktasi = yan; v.direk = kisaAd(yan); break; } continue; }
+      const x0 = Math.min(...yakin.filter(o => Math.abs(o.y - yakin[0].y) <= 3).map(o => o.x));
+      const satirYazi = y => {                               // satırda x0'dan başlayıp ARALIKSIZ süren yazılar (yandaki sütun alınmaz)
+        const r = s.filter(o => Math.abs(o.y - y) <= 3 && o.x >= x0 - 5 && temiz(o.s)).sort((p, q) => p.x - q.x), al = [];
+        for (const o of r) { const on = al[al.length - 1]; if (on && o.x - (on.x + (on.w || temiz(on.s).length * 5)) > 25) break; al.push(o); }
+        return temiz(al.map(o => o.s).join(' '));
+      };
+      const ETIKET = /:\s*$|^(Dağıtım Şebekesi|Kullanıcı Mülkiyet|Bağlantı|Fider|TM\/İM|Kazı|Talep|Kurulu|SÜREÇ)/i;
+      const metin = [satirYazi(yakin[0].y)];
+      for (let y = yakin[0].y, n = 0; n < 4; n++) {
+        const sonraki = s.filter(o => o.y > y + 2 && o.y <= y + 16 && Math.abs(o.x - x0) < 40 && temiz(o.s)).sort((p, q) => p.y - q.y)[0];
+        if (!sonraki) break;
+        const t = satirYazi(sonraki.y);
+        if (!t || ETIKET.test(t)) break;
+        metin.push(t); y = sonraki.y;
       }
-      const metin = [];
-      for (const r of satirlar) {
-        const t = temiz(r.p.sort((p, q) => p.x - q.x).map(o => o.s).join(' '));
-        if (/:\s*$/.test(t) || (metin.length && r.y - satirlar[metin.length - 1].y > 20)) break;
-        metin.push(t);
-      }
-      if (metin.length) { v.enerjiNoktasi = temiz(metin.join(' ')); v.direk = kisaAd(v.enerjiNoktasi); break; }
+      v.enerjiNoktasi = temiz(metin.join(' ')); v.direk = kisaAd(v.enerjiNoktasi); break;
     }
     // Bağlantı hattı bilgileri tablosu: "AG | yapı adı | hat tipi | güç | sınıra kadar | parsel içi | toplam"
     for (const s of sayfalar) {

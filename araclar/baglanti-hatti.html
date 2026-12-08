@@ -443,10 +443,10 @@
 </aside>
 </main>
 
-<script src="../veri/katalog.js"></script>
-<script src="../ortak/bhp.js"></script>
-<script src="../ortak/bhp-cizim.js"></script>
-<script src="../ortak/bhp-havai.js"></script>
+<script src="../veri/katalog.js" charset="utf-8"></script>
+<script src="../ortak/bhp.js" charset="utf-8"></script>
+<script src="../ortak/bhp-cizim.js" charset="utf-8"></script>
+<script src="../ortak/bhp-havai.js" charset="utf-8"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script type="module">
 import * as pdfjs from 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs';
@@ -534,7 +534,7 @@ $('f-gdz').addEventListener('change', async e => {
       if (await ornekVar()) { $('ro-gdz').hidden = false; durum('d-gdz', 'Yazısı okunamadı. Aşağıdaki "resimden oku" düğmesine basın.', 'kotu'); return; }
       throw new Error('Bu bir GDZ bağlantı görüşü gibi görünmüyor.');
     }
-    durum('d-gdz', `Okundu: ${D.gdz.basvuruNo} · ${D.gdz.sahibi} · ${D.gdz.baglantiSekli || ''} · ${D.gdz.direk ? BHP.kisaAd(D.gdz.direk) : 'enerji noktası bulunamadı'}`, 'iyi');
+    durum('d-gdz', `Okundu: ${D.gdz.basvuruNo} · ${D.gdz.sahibi} · ${D.gdz.baglantiSekli || ''} · ${D.gdz.direk ? (BHP.kisaAd ? BHP.kisaAd(D.gdz.direk) : D.gdz.direk) : 'enerji noktası bulunamadı'}`, 'iyi');
     const sn = BHP.uyduSayfasi(sayfalar);
     if (sn >= 0) {
       const pg = await doc.getPage(sn + 1), vp = pg.getViewport({ scale: 3 });
@@ -1764,7 +1764,7 @@ Yalnız şu JSON'u döndür:
       D.uydu = await kirpVeSigdir(cv, BHP.RESIM.uydu); await uyduGoster(cv, `GDZ yazısının ${v.uyduSayfa}. sayfasındaki kroki — tekerlekle yaklaşın`);
     }
     durum('d-ro-gdz', `Resimden okundu: ${Object.keys(resimden).length} bilgi tamamlandı.`, 'iyi');
-    durum('d-gdz', `Okundu: ${g.basvuruNo || '?'} · ${g.sahibi || ''} · ${g.direk ? BHP.kisaAd(g.direk) : ''}`, 'iyi');
+    durum('d-gdz', `Okundu: ${g.basvuruNo || '?'} · ${g.sahibi || ''} · ${g.direk ? (BHP.kisaAd ? BHP.kisaAd(g.direk) : g.direk) : ''}`, 'iyi');
     alanlariDoldur(); hatGoster();
   } catch (x) { durum('d-ro-gdz', hataYaz(x), 'kotu'); }
   finally { btn.disabled = false; }
